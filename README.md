@@ -111,6 +111,8 @@ Initializes the parser with option definitions, and sets the options found in th
 
 A Bool option's variable is on for `true`, `True`, `TRUE`, `on`, `On` or `ON`, off for `false`, `False`, `FALSE`, `off`, `Off` or `OFF`. Any other value (`yes`, `1`, `tRuE`, an empty one) is refused: `<prog>: <VAR>=<value>: not a Bool - ...`. A value the environment holds that is refused - that one, or a number out of range - is not said by `corArgsInit` (nor by `corArgsAdd`): it is kept, and `corArgsParse` says it and returns its status, after the `-u`/`-U` check - so `MYAPP_PORT=0 myapp -u` prints the usage.
 
+**A value in a file - `<VAR>_FILE`.** `MYAPP_PWD_FILE=/run/secrets/pwd` sets `--pwd` to that file's content, the newlines at its end taken off - a Docker or Kubernetes secret, a systemd credential: a password in no environment variable and on no command line. It works for every option, a plugin's (`corArgsAdd`) too, and the value is checked as any other (a Bool's words, a number's range), its error naming `<VAR>_FILE`. Refused: `<VAR>` and `<VAR>_FILE` both set (`<prog>: MYAPP_PWD and MYAPP_PWD_FILE are both set - one of them only`), a file that cannot be read (`<prog>: MYAPP_PWD_FILE=<path>: <reason>`) and one larger than 64 KiB - never an empty value. A relative path is relative to the working directory.
+
 #### corArgsParse
 
 ```c
@@ -173,6 +175,7 @@ make          # Build library
 make clean    # Remove build artifacts
 make install  # Build (nothing to copy: consumers use -I.. and link from this checkout)
 make envTest  # options set through the environment
+make envFileTest  # <VAR>_FILE: an option's value read from a file
 make limitsTest  # a string's and a float's limits; corArgsInit refusing a table (a default outside a limit, a name twice); a section heading
 make parseTest  # a required option, -u/-U beside a bad value, the action options' environment variables, a group of switches, a Bool's environment values
 ```

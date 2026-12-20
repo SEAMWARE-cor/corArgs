@@ -9,11 +9,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 #include <stdio.h>                     // printf
-#include <stdlib.h>                    // calloc, getenv
+#include <stdlib.h>                    // calloc, getenv, malloc, free
 #include <stdbool.h>                   // bool
-#include <string.h>                    // strcmp
+#include <string.h>                    // strcmp, strlen, memcpy, strerror
+#include <errno.h>                     // errno
 
 #include "corBase/corLibLog.h"         // COR_LIB_*
+#include "corBase/corFileReadInto.h"   // corFileReadInto
 #include "corBase/corMacros.h"         // COR_VEC_SIZE
 
 #include "corArgs/corArgsParse.h"     // corArgsValueSet, corArgsSay
@@ -730,10 +732,88 @@ static int envBool(const char* value)
 
 // -----------------------------------------------------------------------------
 //
+// envFileValue - <envVar>_FILE: the option's value read from the file it names - a Docker or Kubernetes secret
+// (CORAINE_DBPWD_FILE=/run/secrets/dbPwd), a systemd credential - so that a password is in no environment
+// variable and no command line. The whole file, the newlines at its end taken off (a file written by an editor or
+// `echo` ends in one), up to 64 KiB - a password, a URI, a token. *valueP NULL when <envVar>_FILE is not set.
+//
+// <envVar> and <envVar>_FILE both set is an error: which of the two is meant is not for the program to guess. A
+// file that cannot be read, or is larger than that, is an error, never an empty value.
+//
+// The value is kept for the life of the process: the option points into it.
+//
+static CorArgsStatus envFileValue(const char* envVar, bool envSet, char** valueP)
+{
+  int   len  = strlen(envVar);
+  char* name = (char*) malloc(len + sizeof("_FILE"));
+
+  *valueP = NULL;
+
+  if (name == NULL)
+    return CorArgsOutOfMemory;
+
+  memcpy(name, envVar, len);
+  memcpy(&name[len], "_FILE", sizeof("_FILE"));
+
+  char* path = getenv(name);
+
+  if (path == NULL)
+  {
+    free(name);
+    return CorArgsOk;
+  }
+
+  if (envSet == true)
+  {
+    corArgsSay("%s: %s and %s are both set - one of them only\n", corArgsProgName, envVar, name);
+    free(name);
+    return CorArgsInvalidValue;
+  }
+
+  int   maxLen  = 64 * 1024;
+  int   bufSize = maxLen + 2;                          // the value, a byte more to see a larger file by, the NUL
+  char* buf     = (char*) malloc(bufSize);
+
+  if (buf == NULL)
+  {
+    free(name);
+    return CorArgsOutOfMemory;
+  }
+
+  int bufLen = corFileReadInto(path, buf, bufSize);
+
+  if ((bufLen < 0) || (bufLen > maxLen))
+  {
+    if (bufLen < 0)
+      corArgsSay("%s: %s=%s: %s\n", corArgsProgName, name, path, strerror(errno));
+    else
+      corArgsSay("%s: %s=%s: larger than 64 KiB - not an option's value\n", corArgsProgName, name, path);
+
+    free(buf);
+    free(name);
+    return CorArgsInvalidValue;
+  }
+
+  while ((bufLen > 0) && ((buf[bufLen - 1] == '\n') || (buf[bufLen - 1] == '\r')))
+    buf[--bufLen] = 0;
+
+  char* fitted = (char*) realloc(buf, bufLen + 1);    // the 64 KiB back, the value kept
+
+  free(name);
+  *valueP = (fitted != NULL) ? fitted : buf;
+
+  return CorArgsOk;
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
 // corArgsEnvApply - the environment's values for the options from kiV on (to the CorArgEnd): each checked
 // as the command line's are (corArgsValueSet) - a value out of range or not a number is an error, not a
 // silent 0. corArgsInit runs it for the table it is given, corArgsAdd for the options a plugin adds: they
-// had none, so CORAINE_DBDIR (a plugin's option) did nothing.
+// had none, so CORAINE_DBDIR (a plugin's option) did nothing. <envVar>_FILE gives the value in a file
+// (envFileValue).
 //
 // The first value refused is NOT said here: it is kept (corArgsEnvError, corArgsEnvStatus) and said by
 // corArgsParse after its -u/-U check - `CORAINE_PORT=0 coraine -u` prints the usage. The values after it
@@ -753,7 +833,18 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
     if ((kargP->type == CorArgSeparator) || (kargP->envVar[0] == 0))
       continue;
 
-    char* envVarValue = getenv(kargP->envVar);
+    char*         envVarValue = getenv(kargP->envVar);
+    char*         fileValue   = NULL;
+    CorArgsStatus fs          = envFileValue(kargP->envVar, envVarValue != NULL, &fileValue);
+
+    if (fs != CorArgsOk)
+    {
+      corArgsEnvStatus = fs;
+      break;
+    }
+
+    if (fileValue != NULL)
+      envVarValue = fileValue;
 
     if (envVarValue == NULL)
       continue;
@@ -764,7 +855,7 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
 
       if (b == -1)
       {
-        corArgsSay("%s: %s=%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF\n", corArgsProgName, kargP->envVar, envVarValue);
+        corArgsSay("%s: %s%s=%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF\n", corArgsProgName, kargP->envVar, (fileValue != NULL) ? "_FILE's file" : "", envVarValue);
         corArgsEnvStatus = CorArgsInvalidValue;
         break;
       }
@@ -777,7 +868,10 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
 
       if (ks != CorArgsOk)
       {
-        corArgsSay("%s: (from the environment variable %s)\n", corArgsProgName, kargP->envVar);
+        if (fileValue != NULL)
+          corArgsSay("%s: (from the file the environment variable %s_FILE names)\n", corArgsProgName, kargP->envVar);
+        else
+          corArgsSay("%s: (from the environment variable %s)\n", corArgsProgName, kargP->envVar);
         corArgsEnvStatus = ks;
         break;
       }
