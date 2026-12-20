@@ -840,6 +840,7 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
     if (fs != CorArgsOk)
     {
       corArgsEnvStatus = fs;
+      corArgsEnvErrorValueP = kargP->valueP;
       break;
     }
 
@@ -855,8 +856,12 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
 
       if (b == -1)
       {
-        corArgsSay("%s: %s%s=%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF\n", corArgsProgName, kargP->envVar, (fileValue != NULL) ? "_FILE's file" : "", envVarValue);
+        if ((fileValue != NULL) || (kargP->secret == true))                    // a value not to be shown
+          corArgsSay("%s: %s%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF (the value is not shown)\n", corArgsProgName, kargP->envVar, (fileValue != NULL) ? "_FILE's file" : "");
+        else
+          corArgsSay("%s: %s=%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF\n", corArgsProgName, kargP->envVar, envVarValue);
         corArgsEnvStatus = CorArgsInvalidValue;
+        corArgsEnvErrorValueP = kargP->valueP;
         break;
       }
 
@@ -864,7 +869,9 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
     }
     else
     {
+      corArgsValueFromFile = (fileValue != NULL);
       CorArgsStatus ks = corArgsValueSet(kargP, envVarValue);
+      corArgsValueFromFile = false;
 
       if (ks != CorArgsOk)
       {
@@ -873,6 +880,7 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
         else
           corArgsSay("%s: (from the environment variable %s)\n", corArgsProgName, kargP->envVar);
         corArgsEnvStatus = ks;
+        corArgsEnvErrorValueP = kargP->valueP;
         break;
       }
     }

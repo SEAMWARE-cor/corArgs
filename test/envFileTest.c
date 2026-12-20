@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // <PREFIX><OPTION>_FILE: an option's value read from a file (a Docker or Kubernetes secret). The program parses
-// its options - from the environment only - and prints them; test/envFileTest.sh sets the variables and files.
+// its options - from the environment and the command line - and prints them (--pin, a secret, is never printed); test/envFileTest.sh sets the variables and files.
 //
 //   envFileTest
 //
@@ -18,18 +18,21 @@
 
 #include "corArgs/corArgs.h"                     // corArgsInit, corArgsParse
 #include "corArgs/CorArg.h"                      // CorArg
+#include "corArgs/corArgsSecret.h"               // corArgsSecret
 
 
 
 static char*          pwd;
 static unsigned short port;
 static bool           flag;
+static int            pin;
 
 static CorArg options[] =
 {
   { "--pwd",  "-pwd",  CorArgString, &pwd,  CorArgOpt, NULL,          NULL,      NULL,          "a password" },
   { "--port", "-port", CorArgUShort, &port, CorArgOpt, (void*) 7900,  (void*) 1, (void*) 65535, "port" },
   { "--flag", "-flag", CorArgBool,   &flag, CorArgOpt, (void*) false, NULL,      NULL,          "a flag" },
+  { "--pin",  "-pin",  CorArgInt,    &pin,  CorArgOpt, (void*) 0,     NULL,      NULL,          "a secret number" },
   CORARGS_END
 };
 
@@ -39,11 +42,14 @@ static CorArg options[] =
 //
 // main -
 //
-int main(void)
+int main(int argC, char* argV[])
 {
-  char* noArgV[] = { "envFileTest", NULL };
+  if (corArgsInit("envFileTest", options, "EFT_") != CorArgsOk)
+    return 1;
 
-  if ((corArgsInit("envFileTest", options, "EFT_") != CorArgsOk) || (corArgsParse(1, noArgV) != CorArgsOk))
+  corArgsSecret("--pin");
+
+  if (corArgsParse(argC, argV) != CorArgsOk)
     return 1;
 
   printf("pwd=%s port=%u flag=%s\n", (pwd != NULL) ? pwd : "(null)", port, flag ? "true" : "false");

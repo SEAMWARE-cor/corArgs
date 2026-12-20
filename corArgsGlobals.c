@@ -8,6 +8,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 //
+#include <stddef.h>                    // NULL
+
 #include "corArgs/corArgsGlobals.h"    // Own interface
 
 
@@ -27,3 +29,13 @@ char* corArgsProgName = "prog-name";
 char          corArgsEnvError[1024];
 CorArgsStatus corArgsEnvStatus  = CorArgsOk;
 bool          corArgsEnvReading = false;
+
+
+
+// -----------------------------------------------------------------------------
+//
+// corArgsValueFromFile, corArgsSayMuted - see corArgsGlobals.h
+//
+bool          corArgsValueFromFile = false;
+bool          corArgsSayMuted      = false;
+void*         corArgsEnvErrorValueP = NULL;

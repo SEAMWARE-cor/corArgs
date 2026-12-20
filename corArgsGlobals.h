@@ -36,6 +36,27 @@ extern char          corArgsEnvError[1024];
 extern CorArgsStatus corArgsEnvStatus;
 extern bool          corArgsEnvReading;
 
+
+
+// -----------------------------------------------------------------------------
+//
+// corArgsValueFromFile - the value corArgsValueSet is given was read from a <VAR>_FILE file (corArgsEnvApply): it
+// is not shown in an error, as a secret option's is not. corArgsSayMuted - corArgsSay says nothing (corArgsValueSet,
+// while it checks a value that is not to be shown)
+//
+extern bool          corArgsValueFromFile;
+extern bool          corArgsSayMuted;
+
+
+
+// -----------------------------------------------------------------------------
+//
+// corArgsEnvErrorValueP - the option corArgsEnvError is about, by its value's address (stable, unlike its place
+// in corArgInfoV, which corArgsAdd grows): corArgsSecret, marking it secret after its value was refused, rewrites
+// the error without the value
+//
+extern void*         corArgsEnvErrorValueP;
+
 #endif  // CORARGS_CORARGSGLOBALS_H_
 
 
