@@ -151,6 +151,9 @@ static void boolOptSet(char shortName, CorArgInfo* kiV)
 //
 void corArgsSay(const char* format, ...)
 {
+  if (corArgsSayMuted == true)
+    return;
+
   va_list ap;
 
   va_start(ap, format);
@@ -479,7 +482,29 @@ static CorArgsStatus optionSet(CorArgInfo* kargP, int argC, char* argV[], int ar
 // the option's own limits, and set - or an error and nothing set. The command line and the environment
 // both come here: a value the command line refuses, the environment refuses too.
 //
+// A value not to be shown - a secret option's (corArgsSecret), one read from a <VAR>_FILE file
+// (corArgsValueFromFile) - is checked with corArgsSay muted: the error says which option and why, not the value.
+//
+static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText);
+
 CorArgsStatus corArgsValueSet(CorArgInfo* kargP, const char* valueText)
+{
+  if ((kargP->secret == false) && (corArgsValueFromFile == false))
+    return valueSet(kargP, valueText);
+
+  corArgsSayMuted = true;
+  CorArgsStatus ks = valueSet(kargP, valueText);
+  corArgsSayMuted = false;
+
+  if (ks != CorArgsOk)
+    corArgsSay("%s: option '%s': %s - the value is not shown\n", corArgsProgName, kargP->longName, corArgsStatus(ks));
+
+  return ks;
+}
+
+
+
+static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
 {
   long long           intValue    = 0;
   unsigned long long  uintValue   = 0;

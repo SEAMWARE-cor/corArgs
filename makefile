@@ -92,7 +92,15 @@ durationTest: $(OBJDIR)/$(LIB)
 	$(CC) $(CFLAGS) -o $(OBJDIR)/durationTest test/durationTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
 	test/durationTest.sh $(OBJDIR)/durationTest
 
-.PHONY: envTest parseTest limitsTest durationTest
+#
+# envFileTest - <PREFIX><OPTION>_FILE: an option's value read from a file (test/envFileTest.c, run by
+# test/envFileTest.sh)
+#
+envFileTest: $(OBJDIR)/$(LIB)
+	$(CC) $(CFLAGS) -o $(OBJDIR)/envFileTest test/envFileTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
+	test/envFileTest.sh $(OBJDIR)/envFileTest
+
+.PHONY: envTest envFileTest parseTest limitsTest durationTest
 
 #
 # The archive and the shared library are built PER FLAVOUR, in $(OBJDIR), and then STAGED to the repo
