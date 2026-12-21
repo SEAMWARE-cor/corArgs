@@ -100,7 +100,15 @@ envFileTest: $(OBJDIR)/$(LIB)
 	$(CC) $(CFLAGS) -o $(OBJDIR)/envFileTest test/envFileTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
 	test/envFileTest.sh $(OBJDIR)/envFileTest
 
-.PHONY: envTest envFileTest parseTest limitsTest durationTest
+#
+# peekTest - corArgsPeek on a table with section headings (CORARGS_SEPARATOR, no name): passed over, not
+# compared (test/peekTest.c, run by test/peekTest.sh)
+#
+peekTest: $(OBJDIR)/$(LIB)
+	$(CC) $(CFLAGS) -o $(OBJDIR)/peekTest test/peekTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
+	test/peekTest.sh $(OBJDIR)/peekTest
+
+.PHONY: envTest envFileTest parseTest limitsTest durationTest peekTest
 
 #
 # The archive and the shared library are built PER FLAVOUR, in $(OBJDIR), and then STAGED to the repo

@@ -35,7 +35,10 @@ char* corArgsPeek(int argC, char* argV[], CorArg* kargV, char* optLongName)
 
   while (kargV[kargIx].type != CorArgEnd)
   {
-    if (strcmp(optLongName, kargV[kargIx].longName) == 0)
+    //
+    // A section heading (CORARGS_SEPARATOR) has no name: passed over
+    //
+    if ((kargV[kargIx].longName != NULL) && (strcmp(optLongName, kargV[kargIx].longName) == 0))
     {
       optP = &kargV[kargIx];
       break;
@@ -59,7 +62,7 @@ char* corArgsPeek(int argC, char* argV[], CorArg* kargV, char* optLongName)
     kargIx = 0;
     while (corArgsBuiltins[kargIx].type != CorArgEnd)
     {
-      if (strcmp(optLongName, corArgsBuiltins[kargIx].longName) == 0)
+      if ((corArgsBuiltins[kargIx].longName != NULL) && (strcmp(optLongName, corArgsBuiltins[kargIx].longName) == 0))
       {
         optP = &corArgsBuiltins[kargIx];
         break;
