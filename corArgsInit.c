@@ -732,6 +732,36 @@ static int envBool(const char* value)
 
 // -----------------------------------------------------------------------------
 //
+// fileValueV - the values of String options read from <VAR>_FILE files, kept for the life of the process: the
+// option points into its value, and the option itself may live in a plugin (mongoc's --dbPwd) that is dlclosed at
+// shutdown - this list is what still points to the value then. A value the command line later replaces stays here.
+//
+static char** fileValueV = NULL;
+static int    fileValues = 0;
+
+
+
+// -----------------------------------------------------------------------------
+//
+// fileValueKeep - a String option's file value added to fileValueV; false if out of memory (the value not kept)
+//
+static bool fileValueKeep(char* value)
+{
+  char** newV = (char**) realloc(fileValueV, (fileValues + 1) * sizeof(char*));
+
+  if (newV == NULL)
+    return false;
+
+  fileValueV = newV;
+  fileValueV[fileValues++] = value;
+
+  return true;
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
 // envFileValue - <envVar>_FILE: the option's value read from the file it names - a Docker or Kubernetes secret
 // (CORAINE_DBPWD_FILE=/run/secrets/dbPwd), a systemd credential - so that a password is in no environment
 // variable and no command line. The whole file, the newlines at its end taken off (a file written by an editor or
@@ -740,7 +770,7 @@ static int envBool(const char* value)
 // <envVar> and <envVar>_FILE both set is an error: which of the two is meant is not for the program to guess. A
 // file that cannot be read, or is larger than that, is an error, never an empty value.
 //
-// The value is kept for the life of the process: the option points into it.
+// The caller owns the value: a String option's is kept (fileValueKeep), every other one freed once it is set.
 //
 static CorArgsStatus envFileValue(const char* envVar, bool envSet, char** valueP)
 {
@@ -850,6 +880,8 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
     if (envVarValue == NULL)
       continue;
 
+    CorArgsStatus ks = CorArgsOk;
+
     if (kargP->type == CorArgBool)
     {
       int b = envBool(envVarValue);
@@ -860,17 +892,15 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
           corArgsSay("%s: %s%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF (the value is not shown)\n", corArgsProgName, kargP->envVar, (fileValue != NULL) ? "_FILE's file" : "");
         else
           corArgsSay("%s: %s=%s: not a Bool - on: true, True, TRUE, on, On, ON; off: false, False, FALSE, off, Off, OFF\n", corArgsProgName, kargP->envVar, envVarValue);
-        corArgsEnvStatus = CorArgsInvalidValue;
-        corArgsEnvErrorValueP = kargP->valueP;
-        break;
+        ks = CorArgsInvalidValue;
       }
-
-      *((bool*) kargP->valueP) = (b == 1);
+      else
+        *((bool*) kargP->valueP) = (b == 1);
     }
     else
     {
       corArgsValueFromFile = (fileValue != NULL);
-      CorArgsStatus ks = corArgsValueSet(kargP, envVarValue);
+      ks = corArgsValueSet(kargP, envVarValue);
       corArgsValueFromFile = false;
 
       if (ks != CorArgsOk)
@@ -879,10 +909,29 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
           corArgsSay("%s: (from the file the environment variable %s_FILE names)\n", corArgsProgName, kargP->envVar);
         else
           corArgsSay("%s: (from the environment variable %s)\n", corArgsProgName, kargP->envVar);
-        corArgsEnvStatus = ks;
-        corArgsEnvErrorValueP = kargP->valueP;
-        break;
       }
+    }
+
+    //
+    // The file's value: a String option points into it - kept; any other option has its value now - freed.
+    // Out of memory keeping it: the option still points into it, so it is not freed - the error ends the program.
+    //
+    if (fileValue != NULL)
+    {
+      if ((ks == CorArgsOk) && (kargP->type == CorArgString))
+      {
+        if (fileValueKeep(fileValue) == false)
+          ks = CorArgsOutOfMemory;
+      }
+      else
+        free(fileValue);
+    }
+
+    if (ks != CorArgsOk)
+    {
+      corArgsEnvStatus = ks;
+      corArgsEnvErrorValueP = kargP->valueP;
+      break;
     }
 
     kargP->from = CorArgFromEnvVar;
