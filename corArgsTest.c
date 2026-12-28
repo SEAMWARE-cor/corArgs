@@ -26,10 +26,10 @@
 // Variables to hold CLI parameters
 //
 bool                ktest;
-char                cMin;
-char                cMax;
-char                cMinMax;
-char                charVal;
+signed char         cMin;
+signed char         cMax;
+signed char         cMinMax;
+signed char         charVal;
 short               sMin;
 short               sMax;
 short               sMinMax;
