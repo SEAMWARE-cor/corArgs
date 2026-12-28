@@ -6,7 +6,7 @@
 // Copyright 2026 Seamware
 // SPDX-License-Identifier: Apache-2.0
 //
-// The program test/limitsTest.sh runs: an option table chosen by the first argument, given to corArgsInit,
+// The program test/scripts/limitsTest.sh runs: an option table chosen by the first argument, given to corArgsInit,
 // then the rest of the command line to corArgsParse.
 //
 //   limits      - a string with limits '050'-'100' (--str), a float with limits 1-10 (--rate),

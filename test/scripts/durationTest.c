@@ -4,7 +4,7 @@
 // Copyright 2026 Seamware
 // SPDX-License-Identifier: Apache-2.0
 //
-// A CorArgDuration option (test/durationTest.sh runs it): seconds or ISO 8601, its limits, its default in
+// A CorArgDuration option (test/scripts/durationTest.sh runs it): seconds or ISO 8601, its limits, its default in
 // the usage, from the command line and from the environment.
 //
 //   durationTest [--renew <duration>] [-u | -U]       prints "OK renew <seconds> <as text>"

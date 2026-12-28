@@ -6,7 +6,7 @@
 // Copyright 2026 Seamware
 // SPDX-License-Identifier: Apache-2.0
 //
-// The program test/parseTest.sh runs with different command lines and environments: a required option
+// The program test/scripts/parseTest.sh runs with different command lines and environments: a required option
 // (--name), an option with limits (--port, 1-65535) and an action option of its own (--version), the
 // environment prefix PARSETEST.
 //

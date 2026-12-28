@@ -7,7 +7,7 @@
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
 #
-# corArgsParse on what a command line and the environment can hold (test/parseTest.c is the program):
+# corArgsParse on what a command line and the environment can hold (test/scripts/parseTest.c is the program):
 #   - a required option missing: named, the usage, exit 1; given on the command line or in the environment: fine
 #   - --usage/-u and --Usage/-U print the list whatever else is wrong on the command line (`-u -p 0`)
 #   - the action options (--usage, --Usage, --version) have no environment variable: not listed, not read

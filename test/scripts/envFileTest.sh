@@ -7,7 +7,7 @@
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
 #
-# <PREFIX><OPTION>_FILE (test/envFileTest.c is the program):
+# <PREFIX><OPTION>_FILE (test/scripts/envFileTest.c is the program):
 #   - the value is the file's content, the newlines at its end taken off - a String, a number, a Bool
 #   - a relative path is relative to the working directory
 #   - <PREFIX><OPTION> and <PREFIX><OPTION>_FILE both set: an error, naming both

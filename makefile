@@ -44,7 +44,7 @@ LIB_SOURCES   = corArgsConfig.c      \
 BUILD        ?= debug
 OBJDIR        = obj/$(BUILD)
 OBJECTS       = $(LIB_SOURCES:%.c=$(OBJDIR)/%.o)
-DEPS          = $(OBJECTS:.o=.d) $(OBJDIR)/corArgsTest.d
+DEPS          = $(OBJECTS:.o=.d) $(OBJDIR)/corArgsTest.d $(TEST_OBJECTS:.o=.d)
 
 #
 # A bare `make` is `all` - the build and its staging to the repo root - not the first target in the file
@@ -53,62 +53,92 @@ DEPS          = $(OBJECTS:.o=.d) $(OBJDIR)/corArgsTest.d
 .DEFAULT_GOAL := all
 
 #
-# corArgsTest - a smoke test of the library, built with it so it can never rot.
-# It stays in obj/: it is not a tool, and nothing installs it.
+# bin/corArgsTest - a program with an option of every type, and a vector for every error: what the cases of
+# test/cases run (`make cases`). Built with the library so it can never rot. It stays in obj/: it is not a tool, and
+# nothing installs it.
 #
-TEST          = $(OBJDIR)/corArgsTest
-TEST_LIBS     = ../corBase/libcorBase.a
+PROGRAM       = $(OBJDIR)/bin/corArgsTest
+PROGRAM_LIBS  = ../corBase/libcorBase.a
 
 #
-# envTest - options set through the environment (test/envTest.c), with the prefix given with and
+# envTest - options set through the environment (test/scripts/envTest.c), with the prefix given with and
 # without its trailing underscore; built and run
 #
 envTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/envTest test/envTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
+	$(CC) $(CFLAGS) -o $(OBJDIR)/envTest test/scripts/envTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
 	$(OBJDIR)/envTest ENVTEST_
 	$(OBJDIR)/envTest ENVTEST
 
 #
 # parseTest - corArgsParse on a required option, -u/-U beside a bad value and the action options' (non-)
-# environment variables (test/parseTest.c, run by test/parseTest.sh with each command line)
+# environment variables (test/scripts/parseTest.c, run by test/scripts/parseTest.sh with each command line)
 #
 parseTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/parseTest test/parseTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
-	test/parseTest.sh $(OBJDIR)/parseTest
+	$(CC) $(CFLAGS) -o $(OBJDIR)/parseTest test/scripts/parseTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
+	test/scripts/parseTest.sh $(OBJDIR)/parseTest
 
 #
 # limitsTest - a string's and a float's limits, and corArgsInit's check of the table: a default outside
-# a one-sided limit, a name used twice, a section heading (test/limitsTest.c, run by test/limitsTest.sh)
+# a one-sided limit, a name used twice, a section heading (test/scripts/limitsTest.c, run by test/scripts/limitsTest.sh)
 #
 limitsTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/limitsTest test/limitsTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
-	test/limitsTest.sh $(OBJDIR)/limitsTest
+	$(CC) $(CFLAGS) -o $(OBJDIR)/limitsTest test/scripts/limitsTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
+	test/scripts/limitsTest.sh $(OBJDIR)/limitsTest
 
 #
 # durationTest - a CorArgDuration option: seconds or ISO 8601 (PT12H, P1D), its limits said as durations
-# (test/durationTest.c, run by test/durationTest.sh)
+# (test/scripts/durationTest.c, run by test/scripts/durationTest.sh)
 #
 durationTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/durationTest test/durationTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
-	test/durationTest.sh $(OBJDIR)/durationTest
+	$(CC) $(CFLAGS) -o $(OBJDIR)/durationTest test/scripts/durationTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
+	test/scripts/durationTest.sh $(OBJDIR)/durationTest
 
 #
-# envFileTest - <PREFIX><OPTION>_FILE: an option's value read from a file (test/envFileTest.c, run by
-# test/envFileTest.sh)
+# envFileTest - <PREFIX><OPTION>_FILE: an option's value read from a file (test/scripts/envFileTest.c, run by
+# test/scripts/envFileTest.sh)
 #
 envFileTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/envFileTest test/envFileTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
-	test/envFileTest.sh $(OBJDIR)/envFileTest
+	$(CC) $(CFLAGS) -o $(OBJDIR)/envFileTest test/scripts/envFileTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
+	test/scripts/envFileTest.sh $(OBJDIR)/envFileTest
 
 #
 # peekTest - corArgsPeek on a table with section headings (CORARGS_SEPARATOR, no name): passed over, not
-# compared (test/peekTest.c, run by test/peekTest.sh)
+# compared (test/scripts/peekTest.c, run by test/scripts/peekTest.sh)
 #
 peekTest: $(OBJDIR)/$(LIB)
-	$(CC) $(CFLAGS) -o $(OBJDIR)/peekTest test/peekTest.c $(OBJDIR)/$(LIB) $(TEST_LIBS) -lpthread
-	test/peekTest.sh $(OBJDIR)/peekTest
+	$(CC) $(CFLAGS) -o $(OBJDIR)/peekTest test/scripts/peekTest.c $(OBJDIR)/$(LIB) $(PROGRAM_LIBS) -lpthread
+	test/scripts/peekTest.sh $(OBJDIR)/peekTest
 
-.PHONY: envTest envFileTest parseTest limitsTest durationTest peekTest
+#
+# cases - test/run/<case>.run against test/expect/<case>.expect, with bin/corArgsTest (test/cases.sh)
+# functest - the cases and every script test
+#
+cases: $(PROGRAM)
+	test/cases.sh $(OBJDIR)/bin
+
+functest: cases envTest envFileTest parseTest limitsTest durationTest peekTest
+
+.PHONY: arm64-test test test-san test-valgrind coverage cases functest envTest envFileTest parseTest limitsTest durationTest peekTest
+
+#
+# corArgsTest - the unit tests: test/<source>Test.c, one per source file, and the runner every cor library uses for its
+# own (../corBase/corUnitTest.c - in no archive). `make test` builds and runs them; they stay in obj/.
+#
+TEST          = $(OBJDIR)/corArgsTest
+TEST_SOURCES  = $(wildcard test/*Test.c)
+TEST_OBJECTS  = $(TEST_SOURCES:%.c=$(OBJDIR)/%.o) $(OBJDIR)/test/corUnitTest.o
+TEST_DIRS     = ../corBase
+TEST_ARCHIVES = $(foreach d,$(TEST_DIRS),$(d)/lib$(notdir $(d)).a)
+TEST_LIBS     = -lm -lpthread $(TEST_LDFLAGS)
+
+#
+# The mocks - test/mocks.h names the system's functions that a test can replace: the linker sends the calls to them
+#
+ifeq ($(shell uname -s),Linux)
+TEST_SOURCES += test/mocks.c
+MOCKS         = $(shell awk -F', *' '/^COR_MOCK/ { print $$2 }' test/mocks.h)
+TEST_LIBS    += $(MOCKS:%=-Wl,--wrap=%)
+endif
 
 #
 # The archive and the shared library are built PER FLAVOUR, in $(OBJDIR), and then STAGED to the repo
@@ -118,7 +148,7 @@ peekTest: $(OBJDIR)/$(LIB)
 # the staged file gets a new mtime, so whatever links it relinks. Copied and renamed, so a process
 # that has the .so mapped keeps the old file.
 #
-all: $(OBJDIR)/$(LIB) $(OBJDIR)/$(LIB_SO) $(TEST)
+all: $(OBJDIR)/$(LIB) $(OBJDIR)/$(LIB_SO) $(PROGRAM)
 	@cp -f $(OBJDIR)/$(LIB) $(LIB).tmp && mv -f $(LIB).tmp $(LIB)
 	@cp -f $(OBJDIR)/$(LIB_SO) $(LIB_SO).tmp && mv -f $(LIB_SO).tmp $(LIB_SO)
 
@@ -145,7 +175,7 @@ $(OBJDIR)/.flags: FORCE
 	@echo '$(CC) $(CFLAGS)' | cmp -s - $@ || echo '$(CC) $(CFLAGS)' > $@
 
 $(OBJDIR)/%.o: %.c $(OBJDIR)/.flags
-	@mkdir -p $(OBJDIR)
+	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 #
@@ -160,8 +190,58 @@ $(OBJDIR)/$(LIB): $(OBJECTS)
 $(OBJDIR)/$(LIB_SO): $(OBJECTS)
 	$(CC) -shared -o $@ $(OBJECTS)
 
-$(TEST): $(OBJDIR)/corArgsTest.o $(OBJDIR)/$(LIB)
-	$(CC) -o $@ $< $(OBJDIR)/$(LIB) $(TEST_LIBS)
+$(PROGRAM): $(OBJDIR)/corArgsTest.o $(OBJDIR)/$(LIB)
+	@mkdir -p $(@D)
+	$(CC) -o $@ $< $(OBJDIR)/$(LIB) $(PROGRAM_LIBS)
+
+$(TEST): $(TEST_OBJECTS) $(OBJDIR)/$(LIB)
+	$(CC) -o $@ $(TEST_OBJECTS) $(OBJDIR)/$(LIB) $(TEST_ARCHIVES) $(TEST_LIBS)
+
+$(OBJDIR)/test/corUnitTest.o: ../corBase/corUnitTest.c $(OBJDIR)/.flags
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -c $< -o $@
+
+#
+# test            the unit tests; T="<text> ..." - only those with the text in their name: make test T=<text>
+# test-san        under the address and undefined-behaviour sanitizers
+# test-valgrind   under valgrind: an error or a leak fails the test it is in
+# coverage        the lines each source file has, and how many of them the tests ran - in the library, or in the copy a
+#                 test has when it #includes the source for its static functions
+#
+test: $(TEST)
+	$(TEST) $(T)
+
+test-san:
+	$(MAKE) BUILD=san EXTRA_CFLAGS="$(EXTRA_CFLAGS) -DCOR_T_ON -g -U_FORTIFY_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=undefined" \
+	        TEST_LDFLAGS="-fsanitize=address,undefined" obj/san/corArgsTest
+	obj/san/corArgsTest $(T)
+
+test-valgrind: $(TEST)
+	valgrind -q --leak-check=full --errors-for-leak-kinds=definite,indirect --error-exitcode=9 $(TEST) $(T)
+
+coverage:
+	@rm -rf obj/cov/*.gcda obj/cov/test/*.gcda
+	$(MAKE) BUILD=cov EXTRA_CFLAGS="$(EXTRA_CFLAGS) -DCOR_T_ON --coverage -O0" TEST_LDFLAGS=--coverage obj/cov/corArgsTest
+	obj/cov/corArgsTest > obj/cov/test.log || { cat obj/cov/test.log; exit 1; }
+	@for f in $(LIB_SOURCES); do                                                                                \
+	   { gcov -n -o obj/cov $$f; gcov -n -o obj/cov/test/$$(basename $$f .c)Test.o test/$$(basename $$f .c)Test.c; } 2> /dev/null | \
+	   grep -A1 "^File '\(.*/\)\?$$f'" | sed -n "s/^Lines executed:\([0-9.]*\)% of \([0-9]*\)/\1 \2 $$f/p" |  \
+	   sort -n | tail -1;                                                                                       \
+	 done | sort -n | awk '{ hit += $$1 * $$2 / 100; all += $$2; printf "%6.1f %%  %4d  %s\n", $$1, $$2, $$3 }    \
+	                       END { printf "%6.1f %%  %4d  all\n", 100 * hit / all, all }'
+
+#
+# arm64-test - the unit tests built for aarch64 and run under QEMU (packages gcc-aarch64-linux-gnu and
+# qemu-user). Objects AND archives under obj/arm64 - the test target alone, so nothing is staged: the
+# top-level library is what every sibling links, and an aarch64 one there breaks the next x86 build of
+# all of them.
+#
+ARM64_CC      = aarch64-linux-gnu-gcc
+
+arm64-test:
+	for d in $(TEST_DIRS); do $(MAKE) -C $$d BUILD=arm64 CC=$(ARM64_CC) obj/arm64/lib$$(basename $$d).a || exit 1; done
+	$(MAKE) BUILD=arm64 CC=$(ARM64_CC) TEST_ARCHIVES="$(foreach d,$(TEST_DIRS),$(d)/obj/arm64/lib$(notdir $(d)).a)" obj/arm64/corArgsTest
+	qemu-aarch64 -L /usr/aarch64-linux-gnu obj/arm64/corArgsTest
 
 #
 # install - nothing to copy. Consumers compile with `-I..` and link
