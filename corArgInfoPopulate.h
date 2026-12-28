@@ -26,6 +26,14 @@ extern bool corArgsActionOption(const char* longName);
 
 // -----------------------------------------------------------------------------
 //
+// corArgInfoName - what an error calls an option: its long name, its short one if it has none
+//
+extern const char* corArgInfoName(const CorArgInfo* infoP);
+
+
+
+// -----------------------------------------------------------------------------
+//
 // corArgInfoPopulate - populate the CorArgInfo vector
 //
 extern void corArgInfoPopulate(CorArgInfo* corArgInfoV, CorArg* kargV, bool builtin, int* ixP);

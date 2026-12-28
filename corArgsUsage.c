@@ -213,8 +213,8 @@ static char* typeName(CorArgType type)
   case CorArgUInt:    return "UInt";
   case CorArgLong:    return "Long";
   case CorArgULong:   return "ULong";
-  case CorArgEnd:     return "No Type";
-  case CorArgSeparator:   return "Separator";
+  case CorArgSeparator:      // not an option: no row
+  case CorArgEnd:     break;
   }
 
   return "No Type";
@@ -259,7 +259,7 @@ static const char* defaultValue(CorArgInfo* infoP, char* buf, int bufSize)
   case CorArgBool:   return ((bool) (long long) def == true)? "true" : "false";
   case CorArgString: return (def == NULL)? "-" : (((char*) def)[0] == 0)? "\"\"" : (const char*) def;
   case CorArgFloat:  snprintf(buf, bufSize, "%g",   (double) (float) (long long) def);                  break;
-  case CorArgChar:   snprintf(buf, bufSize, "%d",   (int) (char) (long long) def);                      break;
+  case CorArgChar:   snprintf(buf, bufSize, "%d",   (int) (signed char) (long long) def);               break;
   case CorArgUChar:  snprintf(buf, bufSize, "%u",   (unsigned int) (unsigned char) (long long) def);    break;
   case CorArgShort:  snprintf(buf, bufSize, "%d",   (int) (short) (long long) def);                     break;
   case CorArgUShort: snprintf(buf, bufSize, "%u",   (unsigned int) (unsigned short) (long long) def);   break;

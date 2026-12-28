@@ -18,7 +18,7 @@
 #include "corArgs/CorArg.h"            // CorArg
 #include "corArgs/CorArgInfo.h"        // CorArgInfo
 #include "corArgs/corArgInfoPopulate.h"    // corArgInfoPopulate
-#include "corArgs/corArgsInit.h"       // corArgInfoV
+#include "corArgs/corArgsInit.h"       // corArgInfoV, corArgsDefaultsApply, corArgsEnvApply
 #include "corArgs/corArgsAdd.h"        // Own interface
 
 
@@ -76,33 +76,7 @@ CorArgsStatus corArgsAdd(CorArg* kargV)
   // Mark end
   corArgInfoV[ix].type = CorArgEnd;
 
-  // Set default values for the new entries (skip separators)
-  for (int i = existing; i < ix; i++)
-  {
-    CorArgInfo* kargP = &corArgInfoV[i];
-
-    if (kargP->type == CorArgSeparator)
-      continue;
-
-    switch (kargP->type)
-    {
-    case CorArgSeparator: break;   // skipped above; named so the switch is exhaustive
-
-    case CorArgBool:  *((bool*)               kargP->valueP) = (bool) (long long) kargP->def;    break;
-    case CorArgString:    *((char**)              kargP->valueP) = (char*) kargP->def;                break;
-    case CorArgFloat: *((float*)              kargP->valueP) = (float) (long long) kargP->def;    break;
-    case CorArgChar:  *((char*)               kargP->valueP) = (char)  (long long) kargP->def;    break;
-    case CorArgUChar: *((unsigned char*)      kargP->valueP) = (unsigned char)  (long long) kargP->def;  break;
-    case CorArgShort: *((short*)              kargP->valueP) = (short) (long long) kargP->def;    break;
-    case CorArgUShort:    *((unsigned short*)     kargP->valueP) = (unsigned short) (long long) kargP->def;  break;
-    case CorArgInt:   *((int*)                kargP->valueP) = (int)   (long long) kargP->def;    break;
-    case CorArgDuration: *((int*)             kargP->valueP) = (int)   (long long) kargP->def;    break;
-    case CorArgUInt:  *((unsigned int*)       kargP->valueP) = (unsigned int)   (long long) kargP->def;  break;
-    case CorArgLong:  *((long long*)          kargP->valueP) = (long long) kargP->def;            break;
-    case CorArgULong: *((unsigned long long*) kargP->valueP) = (unsigned long long) kargP->def;   break;
-    case CorArgEnd:   break;
-    }
-  }
+  corArgsDefaultsApply(&corArgInfoV[existing]);
 
   //
   // The environment's values for them: corArgsInit applied it to the table it had - these were not in it
