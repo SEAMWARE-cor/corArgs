@@ -35,12 +35,28 @@ int   corArgsExitOnUsageExitCode = 0;
 //
 CorArgsStatus corArgsConfig(CorArgsConfigItem cItem, char* value)
 {
+  if (value == NULL)
+  {
+    CORARGS_ERROR_PUSH("config", CorArgsBadParam, "NULL value");
+    return CorArgsBadParam;
+  }
+
   switch (cItem)
   {
   case CorArgsPrefix:
-    corArgsPrefix = strdup(value);
+  {
+    char* prefix = strdup(value);
+
+    if (prefix == NULL)
+    {
+      CORARGS_ERROR_PUSH("Prefix", CorArgsOutOfMemory, "copying the prefix");
+      return CorArgsOutOfMemory;
+    }
+
+    corArgsPrefix = prefix;
     break;
-    
+  }
+
   case CorArgsExitOnUsageExitCode:
     corArgsExitOnUsageExitCode = atoi(value);
     break;
@@ -56,6 +72,10 @@ CorArgsStatus corArgsConfig(CorArgsConfigItem cItem, char* value)
       return CorArgsInvalidConfigItem;
     }
     break;
+
+  default:
+    CORARGS_ERROR_PUSH("config", CorArgsInvalidConfigItem, "no such config item");
+    return CorArgsInvalidConfigItem;
   }
 
   return CorArgsOk;

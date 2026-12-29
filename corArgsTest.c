@@ -26,10 +26,10 @@
 // Variables to hold CLI parameters
 //
 bool                ktest;
-char                cMin;
-char                cMax;
-char                cMinMax;
-char                charVal;
+signed char         cMin;
+signed char         cMax;
+signed char         cMinMax;
+signed char         charVal;
 short               sMin;
 short               sMax;
 short               sMinMax;
@@ -986,12 +986,11 @@ static void testLog(const char* fileName, int lineNo, const char* functionName, 
   if ((type != 'E') && (type != 'W') && (type != 'X') && ((type != 'V') || (verbose == false)))
     return;
 
-  printf("%c:%s[%d]: %s: ", type, fileName, (noLineNumbers == true)? 0 : lineNo, functionName);
+  fprintf(stderr, "%c:%s[%d]: %s: ", type, fileName, (noLineNumbers == true)? 0 : lineNo, functionName);
   va_start(ap, format);
-  vprintf(format, ap);
+  vfprintf(stderr, format, ap);
   va_end(ap);
-  printf("\n");
-  fflush(stdout);
+  fprintf(stderr, "\n");
 }
 
 

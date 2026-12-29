@@ -56,7 +56,7 @@
 #include "corArgs/corArgsConfig.h"     // Config vars
 #include "corArgs/corArgsUsage.h"      // corArgsUsage
 #include "corArgs/corArgsBuiltins.h"   // corArgsBuiltins, corArgsBuiltinUsage, corArgsBuiltinExtUsage
-#include "corArgs/corArgInfoPopulate.h"  // corArgsActionOption
+#include "corArgs/corArgInfoPopulate.h"  // corArgsActionOption, corArgInfoName
 #include "corArgs/CorArgsError.h"      // CORARGS_ERROR_PUSH
 #include "corArgs/corArgsParse.h"      // Own interface
 
@@ -183,37 +183,36 @@ void corArgsSay(const char* format, ...)
 //
 // This must give an error, or course
 //
-static CorArgsStatus minMaxValueCheck(CorArgInfo* kargP, long long intValue, unsigned long long uintValue)
+static CorArgsStatus minMaxValueCheck(CorArgInfo* kargP, long long intValue)
 {
-  (void) uintValue;  // the unsigned types are range-checked through intValue
   if ((kargP->type == CorArgInt8) && ((intValue < MIN_CHAR) || (intValue > MAX_CHAR)))
   {
-    corArgsSay("%s: value %lld out of range for an int8 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for an int8 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
   else if ((kargP->type == CorArgInt16) && ((intValue < MIN_SHORT) || (intValue > MAX_SHORT)))
   {
-    corArgsSay("%s: value %lld out of range for an int16 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for an int16 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
   else if (((kargP->type == CorArgInt32) || (kargP->type == CorArgDuration)) && ((intValue < MIN_INT) || (intValue > MAX_INT)))
   {
-    corArgsSay("%s: value %lld out of range for an int32 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for an int32 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
   else if ((kargP->type == CorArgUInt8) && ((intValue < 0) || (intValue > MAX_UCHAR)))
   {
-    corArgsSay("%s: value %lld out of range for a uint8 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for a uint8 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
   else if ((kargP->type == CorArgUInt16) && ((intValue < 0) || (intValue > MAX_USHORT)))
   {
-    corArgsSay("%s: value %lld out of range for a uint16 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for a uint16 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
   else if ((kargP->type == CorArgUInt32) && ((intValue < 0) || (intValue > MAX_UINT)))
   {
-    corArgsSay("%s: value %lld out of range for a uint32 option (%s)\n", corArgsProgName, intValue, kargP->longName);
+    corArgsSay("%s: value %lld out of range for a uint32 option (%s)\n", corArgsProgName, intValue, corArgInfoName(kargP));
     return CorArgsOutOfBounds;
   }
 
@@ -243,10 +242,10 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       corArgsDurationText((long long) kargP->min, lo, sizeof(lo));
       if (kargP->max != CORARGS_NL)
-        corArgsSay("%s: value %s for option '%s' is inferior to its lower limit. Allowed range: %s-%s\n", corArgsProgName, v, kargP->longName, lo,
+        corArgsSay("%s: value %s for option '%s' is inferior to its lower limit. Allowed range: %s-%s\n", corArgsProgName, v, corArgInfoName(kargP), lo,
                    corArgsDurationText((long long) kargP->max, hi, sizeof(hi)));
       else
-        corArgsSay("%s: value %s for option '%s' is inferior to %s, its lower limit\n", corArgsProgName, v, kargP->longName, lo);
+        corArgsSay("%s: value %s for option '%s' is inferior to %s, its lower limit\n", corArgsProgName, v, corArgInfoName(kargP), lo);
       return CorArgsIntOutOfMinLimit;
     }
 
@@ -254,35 +253,38 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       corArgsDurationText((long long) kargP->max, hi, sizeof(hi));
       if (kargP->min != CORARGS_NL)
-        corArgsSay("%s: value %s for option '%s' exceeds its upper limit. Allowed range: %s-%s\n", corArgsProgName, v, kargP->longName,
+        corArgsSay("%s: value %s for option '%s' exceeds its upper limit. Allowed range: %s-%s\n", corArgsProgName, v, corArgInfoName(kargP),
                    corArgsDurationText((long long) kargP->min, lo, sizeof(lo)), hi);
       else
-        corArgsSay("%s: value %s for option '%s' exceeds %s, its upper limit\n", corArgsProgName, v, kargP->longName, hi);
+        corArgsSay("%s: value %s for option '%s' exceeds %s, its upper limit\n", corArgsProgName, v, corArgInfoName(kargP), hi);
       return CorArgsIntOutOfMaxLimit;
     }
 
     return CorArgsOk;
   }
 
-  if (kargP->min != CORARGS_NL)
+  bool minLimit = (kargP->min != CORARGS_NL) && ((kargP->type != CorArgString) || (kargP->min != NULL));   // a string's NULL limit: none
+  bool maxLimit = (kargP->max != CORARGS_NL) && ((kargP->type != CorArgString) || (kargP->max != NULL));
+
+  if (minLimit == true)
   {
     if ((kargP->type == CorArgInt8) ||(kargP->type == CorArgInt16) ||(kargP->type == CorArgInt32) ||(kargP->type == CorArgInt64))
     {
       if (intValue < (long long) kargP->min)
       {
-        if (kargP->max != CORARGS_NL)
+        if (maxLimit == true)
         {
           corArgsSay("%s: value %lld for option '%s' is inferior to its lower limit. Allowed range: %lld-%lld\n",
                      corArgsProgName,
                      intValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (long long) kargP->min, (long long) kargP->max);
         }
         else
           corArgsSay("%s: value %lld for option '%s' is inferior to %lld, its lower limit\n",
                      corArgsProgName,
                      intValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (long long) kargP->min);
                  
         if      (kargP->type == CorArgInt8)   return CorArgsCharOutOfMinLimit;
@@ -295,17 +297,17 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       if (uintValue < (unsigned long long) kargP->min)
       {
-        if (kargP->max != CORARGS_NL)
+        if (maxLimit == true)
           corArgsSay("%s: value %llu for option '%s' is inferior to its lower limit. Allowed range: %llu-%llu\n",
                      corArgsProgName,
                      uintValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (unsigned long long) kargP->min, (unsigned long long) kargP->max);
         else
           corArgsSay("%s: value %llu for option '%s' is inferior to %llu, its lower limit\n",
                      corArgsProgName,
                      uintValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (unsigned long long) kargP->min);
 
         if      (kargP->type == CorArgUInt8)   return CorArgsUCharOutOfMinLimit;
@@ -318,37 +320,37 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       if (floatValue < (float) (long long) kargP->min)
       {
-        if (kargP->max != CORARGS_NL)
+        if (maxLimit == true)
           corArgsSay("%s: value %f for option '%s' is inferior to its lower limit. Allowed range: %f-%f\n",
                      corArgsProgName,
                      floatValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (float) (long long) kargP->min, (float) (long long) kargP->max);
         else
           corArgsSay("%s: value %f for option '%s' is inferior to %f, its lower limit\n",
                      corArgsProgName,
                      floatValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (float) (long long) kargP->min);
           
         return CorArgsFloatOutOfMinLimit;
       }
     }
-    else if ((kargP->type == CorArgString) && (kargP->min != NULL))  // a string's NULL limit: none
+    else if (kargP->type == CorArgString)
     {
       if (strcmp(stringValue, (char*) kargP->min) < 0)
       {
-        if (kargP->max != CORARGS_NL)
+        if (maxLimit == true)
           corArgsSay("%s: value '%s' for option '%s' is inferior to its lower limit. Allowed range: '%s' - '%s'\n",
                      corArgsProgName,
                      stringValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (char*) kargP->min, (char*) kargP->max);
         else
           corArgsSay("%s: value '%s' for option '%s' is inferior to '%s', its lower limit\n",
                      corArgsProgName,
                      stringValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (char*) kargP->min);
           
         return CorArgsStringOutOfMinLimit;
@@ -356,23 +358,23 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     }
   }
 
-  if (kargP->max != CORARGS_NL)
+  if (maxLimit == true)
   {
     if ((kargP->type == CorArgInt8) ||(kargP->type == CorArgInt16) ||(kargP->type == CorArgInt32) ||(kargP->type == CorArgInt64))
     {
       if (intValue > (long long) kargP->max)
       {
-        if (kargP->min != CORARGS_NL)
+        if (minLimit == true)
           corArgsSay("%s: value %lld for option '%s' exceeds its upper limit. Allowed range: %lld-%lld\n",
                      corArgsProgName,
                      intValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (long long) kargP->min, (long long) kargP->max);
         else
           corArgsSay("%s: value %lld for option '%s' exceeds %lld, its upper limit\n",
                      corArgsProgName,
                      intValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (long long) kargP->max);
 
         if      (kargP->type == CorArgInt8)   return CorArgsCharOutOfMaxLimit;
@@ -385,17 +387,17 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       if (uintValue > (unsigned long long) kargP->max)
       {
-        if (kargP->min != CORARGS_NL)
+        if (minLimit == true)
           corArgsSay("%s: value %llu for option '%s' exceeds its upper limit. Allowed range: %llu-%llu\n",
                      corArgsProgName,
                      uintValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (unsigned long long) kargP->min, (unsigned long long) kargP->max);
         else
           corArgsSay("%s: value %llu for option '%s' exceeds %llu, its upper limit\n",
                      corArgsProgName,
                      uintValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (unsigned long long) kargP->max);
 
         if      (kargP->type == CorArgUInt8)   return CorArgsUCharOutOfMaxLimit;
@@ -408,37 +410,37 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
     {
       if (floatValue > (float) (long long) kargP->max)
       {
-        if (kargP->min != CORARGS_NL)
+        if (minLimit == true)
           corArgsSay("%s: value %f for option '%s' exceeds its upper limit. Allowed range: %f-%f\n",
                      corArgsProgName,
                      floatValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (float) (long long) kargP->min, (float) (long long) kargP->max);
         else
           corArgsSay("%s: value %f for option '%s' exceeds %f, its upper limit\n",
                      corArgsProgName,
                      floatValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (float) (long long) kargP->max);
           
         return CorArgsFloatOutOfMaxLimit;
       }
     }
-    else if ((kargP->type == CorArgString) && (kargP->max != NULL))
+    else if (kargP->type == CorArgString)
     {
       if (strcmp(stringValue, (char*) kargP->max) > 0)
       {
-        if (kargP->min != CORARGS_NL)
+        if (minLimit == true)
           corArgsSay("%s: value '%s' for option '%s' exceeds its upper limit. Allowed range: '%s' - '%s'\n",
                      corArgsProgName,
                      stringValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (char*) kargP->min, (char*) kargP->max);
         else
           corArgsSay("%s: value '%s' for option '%s' exceeds '%s', its upper limit\n",
                      corArgsProgName,
                      stringValue,
-                     kargP->longName,
+                     corArgInfoName(kargP),
                      (char*) kargP->max);
           
         return CorArgsStringOutOfMaxLimit;
@@ -457,11 +459,11 @@ CorArgsStatus limitCheck(CorArgInfo* kargP, long long intValue, unsigned long lo
 //
 static CorArgsStatus optionSet(CorArgInfo* kargP, int argC, char* argV[], int argIx)
 {
-  COR_LIB_V("Setting option '%s', argIx: %d, argC: %d", kargP->longName, argIx, argC);
+  COR_LIB_V("Setting option '%s', argIx: %d, argC: %d", corArgInfoName(kargP), argIx, argC);
 
   if ((kargP->type != CorArgBool) && (argIx + 1 >= argC))
   {
-    corArgsSay("%s: value missing for option '%s'\n", corArgsProgName, kargP->longName);
+    corArgsSay("%s: value missing for option '%s'\n", corArgsProgName, corArgInfoName(kargP));
     return CorArgsValueMissing;
   }
 
@@ -497,7 +499,7 @@ CorArgsStatus corArgsValueSet(CorArgInfo* kargP, const char* valueText)
   corArgsSayMuted = false;
 
   if (ks != CorArgsOk)
-    corArgsSay("%s: option '%s': %s - the value is not shown\n", corArgsProgName, kargP->longName, corArgsStatus(ks));
+    corArgsSay("%s: option '%s': %s - the value is not shown\n", corArgsProgName, corArgInfoName(kargP), corArgsStatus(ks));
 
   return ks;
 }
@@ -519,15 +521,15 @@ static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
     errno      = 0;
     floatValue = strtof(valueText, &endP);
 
-    if ((endP == valueText) || (*endP != 0))
+    if ((endP == valueText) || (*endP != 0) || (floatValue != floatValue))       // "nan" is a value to strtof: no number, inside every limit
     {
-      corArgsSay("%s: invalid value '%s' for float option '%s'\n", corArgsProgName, valueText, kargP->longName);
+      corArgsSay("%s: invalid value '%s' for float option '%s'\n", corArgsProgName, valueText, corArgInfoName(kargP));
       return CorArgsInvalidValue;
     }
 
     if (errno == ERANGE)
     {
-      corArgsSay("%s: invalid value for float option '%s'\n", corArgsProgName, kargP->longName);
+      corArgsSay("%s: invalid value for float option '%s'\n", corArgsProgName, corArgInfoName(kargP));
       return CorArgsInvalidValue;
     }
   }
@@ -545,12 +547,12 @@ static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
 
     if (corArgsDurationParse(valueText, &intValue, &why) == false)
     {
-      corArgsSay("%s: invalid value '%s' for duration option '%s': %s\n", corArgsProgName, valueText, kargP->longName, why);
+      corArgsSay("%s: invalid value '%s' for duration option '%s': %s\n", corArgsProgName, valueText, corArgInfoName(kargP), why);
       return CorArgsInvalidValue;
     }
     uintValue = (unsigned long long) intValue;
 
-    if ((ks = minMaxValueCheck(kargP, intValue, uintValue)) != CorArgsOk)
+    if ((ks = minMaxValueCheck(kargP, intValue)) != CorArgsOk)
       return ks;
 
     if ((ks = limitCheck(kargP, intValue, uintValue, floatValue, stringValue)) != CorArgsOk)
@@ -594,26 +596,36 @@ static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
       base   = 2;
     }
 
+    //
+    // strtoull takes "-1", as 18446744073709551615: a negative number is seen by its sign
+    //
     errno     = 0;
-    intValue  = strtoll(valueP,  &rest, base);
     uintValue = strtoull(valueP, &rest, base);
+
+    if (kargP->type != CorArgUInt64)
+      intValue = strtoll(valueP, &rest, base);
+    else if ((uintValue != 0) && (strchr(valueP, '-') != NULL) && (*rest == 0))
+    {
+      corArgsSay("%s: value %s out of range for a uint64 option (%s)\n", corArgsProgName, valueText, corArgInfoName(kargP));
+      return CorArgsOutOfBounds;
+    }
 
     // COR_LIB_I("valueP: '%s', base: %d, intValue: %d", valueP, base, intValue);
 
     if (errno == ERANGE)
     {
-      corArgsSay("%s: invalid value (%s) for integer option '%s'\n", corArgsProgName, valueP, kargP->longName);
+      corArgsSay("%s: invalid value (%s) for integer option '%s'\n", corArgsProgName, valueP, corArgInfoName(kargP));
       return CorArgsOutOfBounds;
     }
 
     // Nothing but the number: "abc" or "12x" was 0 or 12, silently
     if ((rest == valueP) || (*rest != 0))
     {
-      corArgsSay("%s: invalid value '%s' for integer option '%s'\n", corArgsProgName, valueText, kargP->longName);
+      corArgsSay("%s: invalid value '%s' for integer option '%s'\n", corArgsProgName, valueText, corArgInfoName(kargP));
       return CorArgsInvalidValue;
     }
 
-    if ((ks = minMaxValueCheck(kargP, intValue, uintValue)) != CorArgsOk)
+    if ((ks = minMaxValueCheck(kargP, intValue)) != CorArgsOk)
       return ks;
 
     if ((ks = limitCheck(kargP, intValue, uintValue, floatValue, stringValue)) != CorArgsOk)
@@ -623,7 +635,7 @@ static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
   //
   // All good, set the value
   //
-  if      (kargP->type == CorArgInt8) *((char*)               kargP->valueP) = (char)               intValue;
+  if      (kargP->type == CorArgInt8) *((signed char*)        kargP->valueP) = (signed char)        intValue;
   else if (kargP->type == CorArgUInt8)    *((unsigned char*)      kargP->valueP) = (unsigned char)      uintValue;
   else if (kargP->type == CorArgInt16)    *((short*)              kargP->valueP) = (short)              intValue;
   else if (kargP->type == CorArgUInt16)   *((unsigned short*)     kargP->valueP) = (unsigned short)     uintValue;
@@ -642,24 +654,22 @@ static CorArgsStatus valueSet(CorArgInfo* kargP, const char* valueText)
 
 // -----------------------------------------------------------------------------
 //
-// configFileValues -
+// optionLookup - the option an argument of the command line names, NULL for none; an empty name is no name
 //
-static CorArgsStatus configFileValues(CorArgInfo* kiV)
+static CorArgInfo* optionLookup(const char* arg)
 {
-  (void) kiV;
-  return CorArgsOk;
-}
+  if (arg[0] == 0)
+    return NULL;
 
+  for (int kargIx = 0; corArgInfoV[kargIx].type != CorArgEnd; kargIx++)
+  {
+    CorArgInfo* infoP = &corArgInfoV[kargIx];
 
+    if (((infoP->shortName != NULL) && (strcmp(arg, infoP->shortName) == 0)) || ((infoP->longName != NULL) && (strcmp(arg, infoP->longName) == 0)))
+      return infoP;
+  }
 
-// -----------------------------------------------------------------------------
-//
-// envVarValues -
-//
-static CorArgsStatus envVarValues(CorArgInfo* kiV)
-{
-  (void) kiV;
-  return CorArgsOk;
+  return NULL;
 }
 
 
@@ -680,21 +690,7 @@ static void usageAsked(int argC, char* argV[], bool* usageP, bool* extUsageP)
 
   for (int argIx = 1; argIx < argC; argIx++)
   {
-    CorArgInfo* infoP = NULL;
-
-    for (int kargIx = 0; corArgInfoV[kargIx].type != CorArgEnd; kargIx++)
-    {
-      CorArgInfo* iP = &corArgInfoV[kargIx];
-
-      if (iP->type == CorArgSeparator)
-        continue;
-
-      if (((iP->shortName != NULL) && (strcmp(argV[argIx], iP->shortName) == 0)) || ((iP->longName != NULL) && (strcmp(argV[argIx], iP->longName) == 0)))
-      {
-        infoP = iP;
-        break;
-      }
-    }
+    CorArgInfo* infoP = optionLookup(argV[argIx]);
 
     if (infoP != NULL)
     {
@@ -757,9 +753,7 @@ static void requiredCheck(void)
     if (infoP->from != CorArgFromDefaultValue)
       continue;
 
-    const char* name = ((infoP->longName != NULL) && (infoP->longName[0] != 0)) ? infoP->longName : infoP->shortName;
-
-    printf("%s: missing required option: %s\n", corArgsProgName, name);
+    printf("%s: missing required option: %s\n", corArgsProgName, corArgInfoName(infoP));
     corArgsUsage();
     exit(1);
   }
@@ -809,113 +803,82 @@ CorArgsStatus corArgsParse(int argC, char* argV[])
   }
 
   //
-  // Set values from config file
-  //
-  ks = configFileValues(corArgInfoV);
-  if (ks != CorArgsOk)
-  {
-    CORARGS_ERROR_PUSH("global", ks, "configFileValues error");
-    return ks;
-  }
-  
-  //
-  // Set values from env vars
-  //
-  ks = envVarValues(corArgInfoV);
-  if (ks != CorArgsOk)
-  {
-    CORARGS_ERROR_PUSH("global", ks, "envVarValues error");
-    return ks;
-  }
-
-
-  //
   // Set values from command line
   //
   while (argIx < argC)
   {
-    int   kargIx = 0;
-    bool found   = false;
-    
-    while (corArgInfoV[kargIx].type != CorArgEnd)
+    CorArgInfo* infoP = optionLookup(argV[argIx]);
+    bool        found = (infoP != NULL);
+
+    if (found == true)
     {
-      char* optName;
+      bool  shortName = (infoP->shortName != NULL) && (strcmp(argV[argIx], infoP->shortName) == 0);
+      char* optName   = (shortName == true) ? infoP->shortName : infoP->longName;
 
-      if ((corArgInfoV[kargIx].shortName != NULL) && (strcmp(argV[argIx], corArgInfoV[kargIx].shortName) == 0))
+      infoP->from = (shortName == true) ? CorArgFromShortOption : CorArgFromLongOption;
+
+      COR_LIB_V("Found option '%s': %s", optName, infoP->description);
+      if ((ks = optionSet(infoP, argC, argV, argIx)) != CorArgsOk)
       {
-        found = true;
-        corArgInfoV[kargIx].from = CorArgFromShortOption;
-        optName = (char*) corArgInfoV[kargIx].shortName;
-      }
-      else if ((corArgInfoV[kargIx].longName != NULL) && (strcmp(argV[argIx], corArgInfoV[kargIx].longName) == 0))
-      {
-        found = true;
-        corArgInfoV[kargIx].from = CorArgFromLongOption;
-        optName = (char*) corArgInfoV[kargIx].longName;
+        CORARGS_ERROR_PUSH(optName, ks, corArgsStatus(ks));
+        return ks;
       }
 
-      if (found == true)
-      {
-        COR_LIB_V("Found option '%s': %s", optName, corArgInfoV[kargIx].description);
-        if ((ks = optionSet(&corArgInfoV[kargIx], argC, argV, argIx)) != 0)
-        {
-          CORARGS_ERROR_PUSH(optName, ks, corArgsStatus(ks));
-          return ks;
-        }
-
-        //
-        // If not bool option, then the next CLI param is consumed as well
-        //
-        if (corArgInfoV[kargIx].type != CorArgBool)
-          ++argIx;
-
-        break;
-      }
-      ++kargIx;
+      //
+      // If not bool option, then the next CLI param is consumed as well
+      //
+      if (infoP->type != CorArgBool)
+        ++argIx;
     }
 
     //
     // Concatenated bool options? (like 'ltr' in "ls -ltr")
     //
-    if ((found == false) && (argV[argIx][0] == '-'))
+    if ((found == false) && (argV[argIx][0] == '-') && (argV[argIx][1] != 0))
     {
       char*  charsSorted  = strdup(&argV[argIx][1]); // Remove the initial '-'
       char*  toFree       = charsSorted;
       bool   allOk        = true;
+      char   repeated     = 0;
+
+      if (charsSorted == NULL)
+      {
+        CORARGS_ERROR_PUSH(argV[argIx], CorArgsOutOfMemory, "copying a group of bool options");
+        return CorArgsOutOfMemory;
+      }
 
       corStringSort(charsSorted);
 
       while (*charsSorted != 0)
       {
-        // Check for repeats
-        if (charsSorted[0] == charsSorted[1])
-        {
-          printf("%s: repeated boolean option: -%c\n", corArgsProgName, charsSorted[0]);
-          exit(1);
-        }
-
         if (isBoolOpt(*charsSorted, corArgInfoV) == false)
         {
           allOk = false;
           break;
         }
+
+        // Check for repeats
+        if ((charsSorted[0] == charsSorted[1]) && (repeated == 0))
+          repeated = charsSorted[0];
+
         ++charsSorted;
       }
 
+      free(toFree);
+
       if (allOk == true)
       {
+        if (repeated != 0)
+        {
+          printf("%s: repeated boolean option: -%c\n", corArgsProgName, repeated);
+          exit(1);
+        }
+
         found = true;
 
-        charsSorted = &argV[argIx][1];
-
-        while (*charsSorted != 0)
-        {
-          boolOptSet(*charsSorted, corArgInfoV);
-          ++charsSorted;
-        }
+        for (char* cP = &argV[argIx][1]; *cP != 0; cP++)
+          boolOptSet(*cP, corArgInfoV);
       }
-
-      free(toFree);
     }
 
 
@@ -931,23 +894,13 @@ CorArgsStatus corArgsParse(int argC, char* argV[])
 
 
   //
-  // Actions for builtins
+  // Actions for builtins, for a program that goes on after them (corArgsExitOnUsage false) - else usageAsked saw them
   //
   if (corArgsBuiltinUsage == true)
-  {
     corArgsUsage();
 
-    if (corArgsExitOnUsage == true)
-      exit(corArgsExitOnUsageExitCode);
-  }
-
   if (corArgsBuiltinExtUsage == true)
-  {
     corArgsExtUsage();
-
-    if (corArgsExitOnUsage == true)
-      exit(corArgsExitOnUsageExitCode);
-  }
 
   requiredCheck();
 

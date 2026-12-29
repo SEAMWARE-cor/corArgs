@@ -23,6 +23,9 @@
 //
 extern CorArgInfo* corArgInfoV;
 
+// corArgsDefaultsApply - the default values of the options from kiV on
+extern void corArgsDefaultsApply(CorArgInfo* kiV);
+
 // corArgsEnvApply - the environment's values for the options from kiV on, checked as the command line's
 extern CorArgsStatus corArgsEnvApply(CorArgInfo* kiV);
 

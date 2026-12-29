@@ -7,7 +7,7 @@
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
 #
-# A CorArgDuration option (test/durationTest.c is the program):
+# A CorArgDuration option (test/scripts/durationTest.c is the program):
 #   - seconds as before ("86400"), or ISO 8601: P[nW][nD][T[nH][nM][nS]] - PT12H, P1D, P7D, P1DT12H30M15S
 #   - from the command line and the environment, the same
 #   - years and months refused (no fixed length), fractions refused, the designators in their order

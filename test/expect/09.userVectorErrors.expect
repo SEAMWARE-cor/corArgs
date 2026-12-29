@@ -401,28 +401,28 @@ Error 2: --usage: Option long-name already in use (by builtin long-name)
 ================================================================================
 OK: ShortNameTakenByOptionShortName error correctly detected
 Error 1: global: corArgVectorCheck error
-Error 2: : Option short-name already in use (by other options short-name)
+Error 2: -s: Option short-name already in use (by other options short-name)
 
 
 59. ShortNameTakenByOptionLongName
 ================================================================================
 OK: ShortNameTakenByOptionLongName error correctly detected
 Error 1: global: corArgVectorCheck error
-Error 2: : Option long-name already in use (by other options short-name)
+Error 2: -b: Option long-name already in use (by other options short-name)
 
 
 60. LongNameTakenByOptionShortName
 ================================================================================
 OK: LongNameTakenByOptionShortName error correctly detected
 Error 1: global: corArgVectorCheck error
-Error 2: : Option short-name already in use (by other options short-name)
+Error 2: -s: Option short-name already in use (by other options long-name)
 
 
 61. LongNameTakenByOptionLongName
 ================================================================================
 OK: LongNameTakenByOptionLongName error correctly detected
 Error 1: global: corArgVectorCheck error
-Error 2: : Option long-name already in use (by other options long-name)
+Error 2: --bool: Option long-name already in use (by other options long-name)
 
 
 62. ShortLongNameIsTheSame

@@ -7,7 +7,7 @@
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
 #
-# corArgsPeek on a table with section headings (test/peekTest.c is the program): an option after a heading,
+# corArgsPeek on a table with section headings (test/scripts/peekTest.c is the program): an option after a heading,
 # an option not given, a short name, and a builtin - each found, none crashing on a heading's missing name.
 #
 #   peekTest.sh <path to peekTest>

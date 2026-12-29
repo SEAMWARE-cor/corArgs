@@ -7,7 +7,7 @@
 # Copyright 2026 Seamware
 # SPDX-License-Identifier: Apache-2.0
 #
-# An option's limits and corArgsInit's check of the table (test/limitsTest.c is the program):
+# An option's limits and corArgsInit's check of the table (test/scripts/limitsTest.c is the program):
 #   - a string's limits are strings, compared with strcmp: below the min and after the max refused, the limit named
 #   - a float's limits are checked as an integer's are
 #   - a default value outside an option's only limit (a max and no min): the table refused, the option named

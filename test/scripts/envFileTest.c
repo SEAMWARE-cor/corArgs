@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // <PREFIX><OPTION>_FILE: an option's value read from a file (a Docker or Kubernetes secret). The program parses
-// its options - from the environment and the command line - and prints them (--pin, a secret, is never printed); test/envFileTest.sh sets the variables and files.
+// its options - from the environment and the command line - and prints them (--pin, a secret, is never printed); test/scripts/envFileTest.sh sets the variables and files.
 //
 //   envFileTest
 //

@@ -25,7 +25,7 @@
 #include "corArgs/corArgsGlobals.h"    // corArgsProgName, corArgsEnvStatus, corArgsEnvReading
 #include "corArgs/corArgsBuiltins.h"   // corArgsBuiltins
 #include "corArgs/corArgsConfig.h"     // Config vars
-#include "corArgs/corArgInfoPopulate.h"    // corArgInfoPopulate
+#include "corArgs/corArgInfoPopulate.h"    // corArgInfoPopulate, corArgInfoName
 #include "corArgs/CorArgsError.h"      // CORARGS_ERROR_PUSH
 #include "corArgs/corArgsInit.h"       // Own interface
 
@@ -35,8 +35,8 @@
 //
 // Definitions for min/max values of builtin C integer types
 //
-#define CHAR_MIN        (char) 0x80
-#define CHAR_MAX        (char) 0x7F
+#define CHAR_MIN        (signed char) 0x80      // signed: a plain char is unsigned on ARM
+#define CHAR_MAX        (signed char) 0x7F
 #define UCHAR_MIN       (unsigned char) 0
 #define UCHAR_MAX       (unsigned char) 0xFF
 #define SHORT_MIN       (short) 0x8000
@@ -184,14 +184,25 @@ static bool outOfBound
 
 // -----------------------------------------------------------------------------
 //
+// hasName - a name NULL or empty is no name
+//
+static bool hasName(const char* name)
+{
+  return (name != NULL) && (name[0] != 0);
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
 // corArgVectorCheck - check that the user input vector is OK
 //
 // 1.  No longName nor shortName
 // 2.  User option with the same longName/shortName as a builtin (4 combinations)?
 // 3.  User option with the same longName/shortName as some other user option (4 combinations)?
 // 4.  Default value and range limits within min/max for its type?
-// 5.  Default value within its max/min range?
-// 6.  Range OK? (min <= max)
+// 5.  Range OK? (min <= max)
+// 6.  Default value within its max/min range?
 // 7.  Invalid CorArgType (compiler should warn - typecasts get thru that)
 // 8.  NULL valueP
 // 9.  Invalid CorArgSort (compiler should warn - typecasts get thru that)
@@ -215,13 +226,10 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
       continue;
     }
 
-    if ((kiV[kiIx].longName == NULL) || (kiV[kiIx].longName[0] == 0))
+    if ((hasName(kiV[kiIx].longName) == false) && (hasName(kiV[kiIx].shortName) == false))
     {
-      if ((kiV[kiIx].shortName == NULL) || (kiV[kiIx].shortName[0] == 0))
-      {
-        CORARGS_ERROR_PUSH("No Name", CorArgsBadParam, "Option without name");
-        return CorArgsBadParam;
-      }
+      CORARGS_ERROR_PUSH("No Name", CorArgsBadParam, "Option without name");
+      return CorArgsBadParam;
     }
 
     ++kiIx;
@@ -239,7 +247,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
 
     while (corArgsBuiltins[bIx].type != CorArgEnd)
     {
-      if (kiV[kiIx].longName != NULL)
+      if (hasName(kiV[kiIx].longName) == true)
       {
         if (strcmp(kiV[kiIx].longName, corArgsBuiltins[bIx].longName) == 0)
         {
@@ -254,7 +262,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
         }
       }
 
-      if (kiV[kiIx].shortName != NULL)
+      if (hasName(kiV[kiIx].shortName) == true)
       {
         if (strcmp(kiV[kiIx].shortName, corArgsBuiltins[bIx].longName) == 0)
         {
@@ -293,10 +301,10 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
         continue;
       }
       
-      if (kiV[ix1].longName != NULL)
+      if (hasName(kiV[ix1].longName) == true)
       {
         COR_LIB_V("Testing longName '%s'", kiV[ix1].longName);
-        if (kiV[ix2].longName != NULL)
+        if (hasName(kiV[ix2].longName) == true)
         {
           COR_LIB_V("Checking against longName '%s'", kiV[ix2].longName);
           if (strcmp(kiV[ix1].longName, kiV[ix2].longName) == 0)
@@ -306,7 +314,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
           }
         }
 
-        if (kiV[ix2].shortName != NULL)
+        if (hasName(kiV[ix2].shortName) == true)
         {
           COR_LIB_V("Checking against shortName '%s'", kiV[ix2].shortName);
           if (strcmp(kiV[ix1].longName, kiV[ix2].shortName) == 0)
@@ -317,10 +325,10 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
         }
       }
 
-      if (kiV[ix1].shortName != NULL)
+      if (hasName(kiV[ix1].shortName) == true)
       {
         COR_LIB_V("Testing shortName '%s'", kiV[ix1].shortName);
-        if (kiV[ix2].longName != NULL)
+        if (hasName(kiV[ix2].longName) == true)
         {
           COR_LIB_V("Checking against longName '%s'", kiV[ix2].longName);
           if (strcmp(kiV[ix1].shortName, kiV[ix2].longName) == 0)
@@ -330,7 +338,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
           }
         }
 
-        if (kiV[ix2].shortName != NULL)
+        if (hasName(kiV[ix2].shortName) == true)
         {
           COR_LIB_V("Checking against shortName '%s'", kiV[ix2].shortName);
           if (strcmp(kiV[ix1].shortName, kiV[ix2].shortName) == 0)
@@ -356,7 +364,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
   int ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char*               name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char*               name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
     long long           sMin   = (long long) kiV[ix].min;
     unsigned long long  uMin   = (unsigned long long) kiV[ix].min;
     long long           sMax   = (long long) kiV[ix].max;
@@ -404,13 +412,68 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
 
 
   //
-  // 5. Default value within its range?
+  // 5. Min Limit > Max Limit? Before the default value, which is outside of such limits whatever it is
+  //
+  COR_LIB_V("corArgVectorCheck: Min > Max?");
+  ix = 0;
+  while (kiV[ix].type != CorArgEnd)
+  {
+    char*               name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    long long           sMin   = (long long) kiV[ix].min;
+    unsigned long long  uMin   = (unsigned long long) kiV[ix].min;
+    long long           sMax   = (long long) kiV[ix].max;
+    unsigned long long  uMax   = (unsigned long long) kiV[ix].max;
+
+    // If any part is unlimited, skip the test
+    if ((sMin == CORARGS_NL_NUMBER) || (sMax == CORARGS_NL_NUMBER))
+    {
+      ++ix;
+      continue;
+    }
+
+    switch (kiV[ix].type)
+    {
+    case CorArgBool:
+    case CorArgFloat:
+    case CorArgString:
+    case CorArgEnd:
+    case CorArgSeparator:    // a section heading carries no value to convert
+      break;
+
+    case CorArgChar:
+    case CorArgShort:
+    case CorArgInt:
+    case CorArgDuration:
+    case CorArgLong:
+      if (sMin > sMax)
+      {
+        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Minimum limit is higher than the maximum limit for option");
+        return CorArgsBadParam;
+      }
+      break;
+
+    case CorArgUChar:
+    case CorArgUShort:
+    case CorArgUInt:
+    case CorArgULong:
+      if (uMin > uMax)
+      {
+        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Minimum limit is higher than the maximum limit for option");
+        return CorArgsBadParam;
+      }
+    }
+    ++ix;
+  }
+
+
+  //
+  // 6. Default value within its range?
   //
   COR_LIB_V("corArgVectorCheck: Default value within its range?");
   ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char*               name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char*               name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
     long long           sMin   = (long long) kiV[ix].min;
     unsigned long long  uMin   = (unsigned long long) kiV[ix].min;
     long long           sMax   = (long long) kiV[ix].max;
@@ -440,13 +503,13 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
     case CorArgLong:
       if ((sMin != CORARGS_NL_NUMBER) && (sDef < sMin))
       {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value lower than the minimum limit for option");
+        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is lower than the minimum limit for option");
         return CorArgsBadParam;
       }
 
       if ((sMax != CORARGS_NL_NUMBER) && (sDef > sMax))
       {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value exceeds the maximum limit for option");
+        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is higher than the maximum limit for option");
         return CorArgsBadParam;
       }
       break;
@@ -457,100 +520,17 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
     case CorArgULong:
       if ((uMin != CORARGS_NL_NUMBER) && (uDef < uMin))
       {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value lower than the minimum limit for option");
+        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is lower than the minimum limit for option");
         return CorArgsBadParam;
       }
       if ((uMax != CORARGS_NL_NUMBER) && (uDef > uMax))
       {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value exceeds the maximum limit for option");
-        return CorArgsBadParam;
-      }
-      break;
-    }
-
-    ++ix;
-  }
-
-
-  //
-  // 6. Min Limit > Max Limit?
-  //    Def <= Max Limit?
-  //    Def >= Min Limit?
-  //
-  COR_LIB_V("corArgVectorCheck: Min > Max?");
-  ix = 0;
-  while (kiV[ix].type != CorArgEnd)
-  {
-    char*               name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
-    long long           sMin   = (long long) kiV[ix].min;
-    unsigned long long  uMin   = (unsigned long long) kiV[ix].min;
-    long long           sMax   = (long long) kiV[ix].max;
-    unsigned long long  uMax   = (unsigned long long) kiV[ix].max;
-    long long           sDef   = (long long) kiV[ix].def;
-    unsigned long long  uDef   = (unsigned long long) kiV[ix].def;
-
-    // If any part is unlimited, skip the test
-    if ((sMin == CORARGS_NL_NUMBER) || (sMax == CORARGS_NL_NUMBER))
-    {
-      ++ix;
-      continue;
-    }
-
-    switch (kiV[ix].type)
-    {
-    case CorArgBool:
-    case CorArgFloat:
-    case CorArgString:
-    case CorArgEnd:
-    case CorArgSeparator:    // a section heading carries no value to convert
-      break;
-
-    case CorArgChar:
-    case CorArgShort:
-    case CorArgInt:
-    case CorArgDuration:
-    case CorArgLong:
-      if (sMin > sMax)
-      {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Minimum limit is higher than the maximum limit for option");
-        return CorArgsBadParam;
-      }
-
-      if (sDef > sMax)
-      {
         CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is higher than the maximum limit for option");
         return CorArgsBadParam;
       }
-
-      if (sDef < sMin)
-      {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is lower than the minimum limit for option");
-        return CorArgsBadParam;
-      }
       break;
-
-    case CorArgUChar:
-    case CorArgUShort:
-    case CorArgUInt:
-    case CorArgULong:
-      if (uMin > uMax)
-      {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Minimum limit is higher than the maximum limit for option");
-        return CorArgsBadParam;
-      }
-
-      if (uDef > uMax)
-      {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is higher than the maximum limit for option");
-        return CorArgsBadParam;
-      }
-
-      if (uDef < uMin)
-      {
-        CORARGS_ERROR_PUSH(name, CorArgsBadParam, "Default value is lower than the minimum limit for option");
-        return CorArgsBadParam;
-      }
     }
+
     ++ix;
   }
 
@@ -562,7 +542,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
   ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char* name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char* name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
 
     if ((kiV[ix].type < CorArgBool) || (kiV[ix].type > CorArgDuration))    // CorArgDuration: the last, after CorArgEnd
     {
@@ -581,7 +561,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
   ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char* name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char* name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
 
     if ((kiV[ix].valueP == NULL) && (kiV[ix].type != CorArgSeparator))
     {
@@ -600,7 +580,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
   ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char* name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char* name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
 
     if ((kiV[ix].sort < CorArgOpt) || (kiV[ix].sort > CorArgHid))
     {
@@ -619,7 +599,7 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
   ix = 0;
   while (kiV[ix].type != CorArgEnd)
   {
-    char* name   = (kiV[ix].longName == NULL)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
+    char* name   = (hasName(kiV[ix].longName) == false)? (char*) kiV[ix].shortName : (char*) kiV[ix].longName;
 
     if (kiV[ix].description == NULL)
     {
@@ -637,9 +617,9 @@ static CorArgsStatus corArgVectorCheck(CorArg* kiV)
 
 // -----------------------------------------------------------------------------
 //
-// defaultValues -
+// corArgsDefaultsApply -
 //
-static CorArgsStatus defaultValues(CorArgInfo* kiV)
+void corArgsDefaultsApply(CorArgInfo* kiV)
 {
   int kargIx = 0;
 
@@ -649,7 +629,9 @@ static CorArgsStatus defaultValues(CorArgInfo* kiV)
 
     switch (kargP->type)
     {
-    case CorArgSeparator: break;   // a section heading has no valueP
+    case CorArgSeparator:          // a section heading has no valueP
+    case CorArgEnd:                // the loop ends before it
+      break;
 
     case CorArgBool:
       *((bool*) kargP->valueP) = (bool) (long long) kargP->def;
@@ -664,7 +646,7 @@ static CorArgsStatus defaultValues(CorArgInfo* kiV)
       break;
 
     case CorArgInt8:
-      *((char*) kargP->valueP) = (char) (long long) kargP->def;
+      *((signed char*) kargP->valueP) = (signed char) (long long) kargP->def;
       break;
 
     case CorArgUInt8:
@@ -696,14 +678,10 @@ static CorArgsStatus defaultValues(CorArgInfo* kiV)
       *((unsigned long long*) kargP->valueP) = (unsigned long long) kargP->def;
       break;
 
-    case CorArgEnd:
-      break;
     }
 
     ++kargIx;
   }
-
-  return CorArgsOk;
 }
 
 
@@ -762,13 +740,31 @@ static bool fileValueKeep(char* value)
 
 // -----------------------------------------------------------------------------
 //
+// envVarOfAnOption - is name the environment variable of an option?
+//
+static bool envVarOfAnOption(const char* name)
+{
+  for (int ix = 0; corArgInfoV[ix].type != CorArgEnd; ix++)
+  {
+    if (strcmp(corArgInfoV[ix].envVar, name) == 0)
+      return true;
+  }
+
+  return false;
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
 // envFileValue - <envVar>_FILE: the option's value read from the file it names - a Docker or Kubernetes secret
 // (CORAINE_DBPWD_FILE=/run/secrets/dbPwd), a systemd credential - so that a password is in no environment
 // variable and no command line. The whole file, the newlines at its end taken off (a file written by an editor or
 // `echo` ends in one), up to 64 KiB - a password, a URI, a token. *valueP NULL when <envVar>_FILE is not set.
 //
 // <envVar> and <envVar>_FILE both set is an error: which of the two is meant is not for the program to guess. A
-// file that cannot be read, or is larger than that, is an error, never an empty value.
+// file that cannot be read, or is larger than that, is an error, never an empty value. A <envVar>_FILE that is
+// the variable of another option (--log and --log-file) is that option's, and names no file.
 //
 // The caller owns the value: a String option's is kept (fileValueKeep), every other one freed once it is set.
 //
@@ -787,7 +783,7 @@ static CorArgsStatus envFileValue(const char* envVar, bool envSet, char** valueP
 
   char* path = getenv(name);
 
-  if (path == NULL)
+  if ((path == NULL) || (envVarOfAnOption(name) == true))
   {
     free(name);
     return CorArgsOk;
@@ -839,6 +835,17 @@ static CorArgsStatus envFileValue(const char* envVar, bool envSet, char** valueP
 
 // -----------------------------------------------------------------------------
 //
+// outOfMemorySay - no memory for the value a file holds: said, as every value that keeps the program from starting
+//
+static void outOfMemorySay(CorArgInfo* kargP)
+{
+  corArgsSay("%s: option '%s': %s\n", corArgsProgName, corArgInfoName(kargP), corArgsStatus(CorArgsOutOfMemory));
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
 // corArgsEnvApply - the environment's values for the options from kiV on (to the CorArgEnd): each checked
 // as the command line's are (corArgsValueSet) - a value out of range or not a number is an error, not a
 // silent 0. corArgsInit runs it for the table it is given, corArgsAdd for the options a plugin adds: they
@@ -869,8 +876,10 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
 
     if (fs != CorArgsOk)
     {
+      if (fs == CorArgsOutOfMemory)
+        outOfMemorySay(kargP);
+
       corArgsEnvStatus = fs;
-      corArgsEnvErrorValueP = kargP->valueP;
       break;
     }
 
@@ -880,9 +889,18 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
     if (envVarValue == NULL)
       continue;
 
-    CorArgsStatus ks = CorArgsOk;
+    //
+    // The file's value: a String option points into it - kept; any other option has its value once set - freed
+    //
+    CorArgsStatus ks   = CorArgsOk;
+    bool          kept = (fileValue != NULL) && (kargP->type == CorArgString) && (fileValueKeep(fileValue) == true);
 
-    if (kargP->type == CorArgBool)
+    if ((fileValue != NULL) && (kargP->type == CorArgString) && (kept == false))
+    {
+      outOfMemorySay(kargP);
+      ks = CorArgsOutOfMemory;
+    }
+    else if (kargP->type == CorArgBool)
     {
       int b = envBool(envVarValue);
 
@@ -912,25 +930,13 @@ CorArgsStatus corArgsEnvApply(CorArgInfo* kiV)
       }
     }
 
-    //
-    // The file's value: a String option points into it - kept; any other option has its value now - freed.
-    // Out of memory keeping it: the option still points into it, so it is not freed - the error ends the program.
-    //
-    if (fileValue != NULL)
-    {
-      if ((ks == CorArgsOk) && (kargP->type == CorArgString))
-      {
-        if (fileValueKeep(fileValue) == false)
-          ks = CorArgsOutOfMemory;
-      }
-      else
-        free(fileValue);
-    }
+    if ((fileValue != NULL) && (kept == false))
+      free(fileValue);
 
     if (ks != CorArgsOk)
     {
-      corArgsEnvStatus = ks;
-      corArgsEnvErrorValueP = kargP->valueP;
+      corArgsEnvStatus      = ks;
+      corArgsEnvErrorValueP = (fileValue == NULL) ? kargP->valueP : NULL;     // a file's value is not in the text
       break;
     }
 
@@ -993,6 +999,15 @@ CorArgsStatus corArgsInit(const char* progName, CorArg* kargV, const char* prefi
 
   options = builtins + userOptions + 1;
 
+  //
+  // Called again: a new start - the options of the call before and what the environment got wrong for them are gone
+  //
+  if (corArgInfoV != NULL)
+    free(corArgInfoV);
+  corArgsEnvStatus      = CorArgsOk;
+  corArgsEnvError[0]    = 0;
+  corArgsEnvErrorValueP = NULL;
+
   COR_LIB_V("Allocating room for %d options", options);
   corArgInfoV = (CorArgInfo*) calloc(options, sizeof(CorArgInfo));
 
@@ -1016,22 +1031,10 @@ CorArgsStatus corArgsInit(const char* progName, CorArg* kargV, const char* prefi
   //
   // Set default values for all option variables
   //
-  ks = defaultValues(corArgInfoV);
-  if (ks != CorArgsOk)
-  {
-    CORARGS_ERROR_PUSH("global", ks, "error in default values");
-    return ks;
-  }
+  corArgsDefaultsApply(corArgInfoV);
 
   //
   // Set values for env vars
   //
-  ks = corArgsEnvApply(corArgInfoV);
-  if (ks != CorArgsOk)
-  {
-    CORARGS_ERROR_PUSH("global", ks, "error in env values");
-    return ks;
-  }
-  
-  return CorArgsOk;
+  return corArgsEnvApply(corArgInfoV);
 }

@@ -8,7 +8,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 //
-#include <string.h>                    // memset, strcmp, strlen, sprintf
+#include <string.h>                    // memset, memcpy, strcmp, strlen
 #include <stdbool.h>                   // bool
 
 #include "corBase/corLibLog.h"         // COR_LIB_*
@@ -30,6 +30,17 @@ bool corArgsActionOption(const char* longName)
     return false;
 
   return (strcmp(longName, "--usage") == 0) || (strcmp(longName, "--Usage") == 0) || (strcmp(longName, "--version") == 0);
+}
+
+
+
+// -----------------------------------------------------------------------------
+//
+// corArgInfoName -
+//
+const char* corArgInfoName(const CorArgInfo* infoP)
+{
+  return ((infoP->longName != NULL) && (infoP->longName[0] != 0)) ? infoP->longName : infoP->shortName;
 }
 
 
@@ -91,11 +102,16 @@ void corArgInfoPopulate(CorArgInfo* corArgInfoV, CorArg* kargV, bool builtin, in
     
     int   prefixLen   = (corArgsPrefix == NULL)? 0 : strlen(corArgsPrefix);
     int   onIx        = 0;  // index of optName
-    bool lname        = (corArgInfoV[kiIx].longName == NULL)? false : true;
-    char* optName     = (lname == true)? (char*) corArgInfoV[kiIx].longName   : (char*) corArgInfoV[kiIx].shortName;
+    const char* optName = corArgInfoName(&corArgInfoV[kiIx]);
 
-    if (corArgsPrefix != NULL)
-      sprintf(corArgInfoV[kiIx].envVar, "%s", corArgsPrefix);
+    //
+    // The variable's name is cut where the room for it ends
+    //
+    if (prefixLen > (int) sizeof(corArgInfoV[kiIx].envVar) - 1)
+      prefixLen = sizeof(corArgInfoV[kiIx].envVar) - 1;
+
+    if (prefixLen > 0)
+      memcpy(corArgInfoV[kiIx].envVar, corArgsPrefix, prefixLen);
 
     // If double '-' initially, skip one of the hyphens
     if ((optName[0] == '-') && (optName[1] == '-'))

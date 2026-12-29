@@ -23,9 +23,9 @@
 //
 char* corArgsPeek(int argC, char* argV[], CorArg* kargV, char* optLongName)
 {
-  if ((argV == NULL) || (kargV == NULL))
+  if ((argV == NULL) || (kargV == NULL) || (optLongName == NULL))
   {
-    CORARGS_ERROR_PUSH(optLongName, CorArgsBadParam, "NULL parameter");
+    CORARGS_ERROR_PUSH((optLongName != NULL) ? optLongName : "NULL", CorArgsBadParam, "NULL parameter");
     return NULL;
   }
   
@@ -91,15 +91,15 @@ char* corArgsPeek(int argC, char* argV[], CorArg* kargV, char* optLongName)
   // 3. Find option in given arguments (match both long and short names)
   for (int ix = 0; ix < argC; ix++)
   {
-    if ((strcmp(optP->longName, argV[ix]) == 0) ||
-        (optP->shortName != NULL && strcmp(optP->shortName, argV[ix]) == 0))
+    if (((optP->longName  != NULL) && (strcmp(optP->longName,  argV[ix]) == 0)) ||
+        ((optP->shortName != NULL) && (strcmp(optP->shortName, argV[ix]) == 0)))
     {
       if (optP->type == CorArgBool)
         return "SET";
 
       if (ix == argC - 1)  // Error: no value for non-bool option
       {
-        CORARGS_ERROR_PUSH(optP->longName, CorArgsBadParam, "no value for non-bool option");
+        CORARGS_ERROR_PUSH(optLongName, CorArgsBadParam, "no value for non-bool option");
         return NULL;
       }
 
